@@ -46,7 +46,8 @@
             
         <div id="mobile-bars-icon-pro" class="noselect"><i class="fas fa-bars"></i></div>
         <div class="header-user-profile prfDrpdwn {{ !auth()->check() ? 'd-none' : '' }}" id="header-user-profile">
-            <div id="header-user-profile-click" class="noselect header-user-profile-click">
+            <button type="button" id="header-user-profile-click" class="noselect header-user-profile-click"
+                    aria-label="Account menu" aria-expanded="false" aria-controls="header-user-profile-menu">
             @php
                 // Prefer a genuine uploaded photo, but never point the header to a missing file.
                 $headerAvatarFallback = asset('images/default-contributor-avatar.jpg');
@@ -59,10 +60,10 @@
                 }
             @endphp
             <img src="{{ $headerAvatar }}"
-                 alt="{{ auth()->check() ? auth()->user()->fullname() : 'Profile' }}"
+                 alt=""
                  onerror="this.onerror=null;this.src='{{ $headerAvatarFallback }}';">
-                <div id="header-username">{{ '' }}</div><i class="fas fa-angle-down"></i>
-            </div><!-- close #header-user-profile-click -->
+                <i class="fas fa-angle-down" aria-hidden="true"></i>
+            </button>
             <div class="header-user-profile-menu" id="header-user-profile-menu">
                 <ul>
                     @if(auth()->check() && in_array(auth()->user()->type, ['casts', 'filmakers'], true))
@@ -88,7 +89,7 @@
         </div><!-- close #header-user-profile -->
 
 
-        <div class="header-user-profile prfLBtn {{ auth()->check() ? 'd-none' : '' }}" id="header-user-profile">
+        <div class="header-user-profile prfLBtn {{ auth()->check() ? 'd-none' : '' }}">
             <a href="/register" class="btn nollyflix-signup-btn">Sign up</a>
             <a href="/login" class="btn p-1 login-btn rounded-0 pr-3"  id=""><i class="fas fa-sign-in-alt"></i>Login </a>
         </div>
