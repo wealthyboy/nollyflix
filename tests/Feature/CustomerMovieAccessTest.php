@@ -120,6 +120,72 @@ class CustomerMovieAccessTest extends TestCase
         $this->assertTrue(app(VideoEntitlementService::class)->access($this->customer, $this->video)['allowed']);
     }
 
+    public function test_buyer_can_replay_a_completed_movie_even_if_a_newer_rental_expired()
+    {
+        $this->actingAs($this->administrator)->post($this->formUrl(), $this->payload(['purchase_type' => 'buy']));
+        $purchase = Order::firstOrFail();
+        $rental = Cart::create([
+            'user_id' => $this->customer->id, 'video_id' => $this->video->id,
+            'purchase_type' => 'Rent', 'quantity' => 1, 'price' => 1500, 'total' => 1500,
+        ]);
+        Order::create([
+            'user_id' => $this->customer->id, 'video_id' => $this->video->id,
+            'cart_id' => $rental->id, 'currency_id' => 0, 'invoice' => 'NEWER-RENTAL',
+            'status' => 'Complete', 'video_rent_expires' => now()->subMinute(),
+        ]);
+        $this->actingAs($this->customer)->postJson(route('watch.progress', $this->video), [
+            'position_seconds' => 1800, 'duration_seconds' => 1800, 'completed' => true,
+        ])->assertOk()->assertJsonPath('completed', true);
+        $this->get(route('browse.show', $this->video))->assertOk()
+            ->assertSee('Watch again')->assertDontSee('<buttons', false);
+        $this->get(route('watch.expired', $this->video))->assertRedirect(route('watch', $this->video));
+        $this->get(route('profiles.watchlists'))->assertOk()->assertDontSee('Rent Expired');
+
+        $player = \Mockery::mock(\App\Http\Controllers\Watch\WatchController::class)->makePartial()->shouldAllowMockingProtectedMethods();
+        $player->shouldReceive('nextWatchVideoFor')->once()->andReturn(null);
+        $this->app->instance(\App\Http\Controllers\Watch\WatchController::class, $player);
+        DB::table('views')->insert(['user_id' => $this->customer->id, 'video_id' => $this->video->id, 'views' => 1]);
+        $this->get(route('watch', $this->video))->assertOk()->assertSee('data-watch-resume-position="0"', false);
+        $this->assertEquals($purchase->id, app(VideoEntitlementService::class)->access($this->customer, $this->video)['order']->id);
+    }
+
+    public function test_mobile_details_and_playback_recognize_a_valid_older_purchase_without_a_cart()
+    {
+        Order::create([
+            'user_id' => $this->customer->id, 'video_id' => $this->video->id,
+            'currency_id' => 0, 'invoice' => 'OLDER-PURCHASE', 'status' => 'Complete',
+            'purchase_type' => 'buy', 'video_rent_expires' => now()->subDay(),
+        ]);
+        Order::create([
+            'user_id' => $this->customer->id, 'video_id' => $this->video->id,
+            'currency_id' => 0, 'invoice' => 'NEWER-RENTAL', 'status' => 'Complete',
+            'purchase_type' => 'rent', 'video_rent_expires' => now()->subMinute(),
+        ]);
+        $this->actingAs($this->customer, 'api')->withHeader('Authorization', 'Bearer test-viewer');
+        $this->getJson('/api/video/'.$this->video->id)->assertOk()
+            ->assertJsonPath('data.is_purchased', true)->assertJsonPath('data.has_access', true);
+        $this->getJson('/api/video/'.$this->video->id.'/play')->assertOk()
+            ->assertJsonPath('data.access_type', 'buy')->assertJsonPath('data.rent_expires_at', null);
+        $library = collect($this->getJson('/api/profile/videos')->assertOk()->json('data'));
+        $this->assertTrue($library->firstWhere('purchase_type', 'buy')['is_purchased']);
+    }
+
+    public function test_expired_rentals_and_refunded_purchases_do_not_grant_replay()
+    {
+        foreach (['rent' => 'Complete', 'buy' => 'Refunded'] as $type => $status) {
+            Order::create([
+                'user_id' => $this->customer->id, 'video_id' => $this->video->id,
+                'currency_id' => 0, 'invoice' => 'ORDER-'.$type, 'status' => $status,
+                'purchase_type' => $type, 'video_rent_expires' => now()->subMinute(),
+            ]);
+        }
+        $this->actingAs($this->customer)->get(route('watch', $this->video))
+            ->assertRedirect(route('watch.expired', $this->video));
+        $this->get(route('watch.expired', $this->video))->assertOk()->assertSee('<buttons', false);
+        $this->actingAs($this->customer, 'api')->withHeader('Authorization', 'Bearer test-viewer')
+            ->getJson('/api/video/'.$this->video->id.'/play')->assertForbidden();
+    }
+
     public function test_granted_order_is_visible_in_normal_admin_orders_and_customer_watchlist()
     {
         $this->actingAs($this->administrator)->post($this->formUrl(), $this->payload(['purchase_type' => 'buy']));

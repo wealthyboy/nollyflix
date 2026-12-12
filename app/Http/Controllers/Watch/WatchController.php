@@ -4,10 +4,9 @@ namespace App\Http\Controllers\Watch;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
-use App\Cart;
+use App\Services\VideoEntitlementService;
 use App\Video;
 use App\VideoEpisode;
-use App\Order;
 use App\WatchProgress;
 use Illuminate\Support\Facades\Http;
 
@@ -36,7 +35,7 @@ class WatchController extends Controller
     {     
         abort_if($video->isBlockedInCurrentRegion(), 403, 'This title is not available in your region.');
 
-        if ($video->access_type !== 'is_free') {
+        if (! $video->is_free && $video->access_type !== 'is_free') {
             if ($request->user_id) {
                 \Auth::loginUsingId($request->user_id);
             }
@@ -46,14 +45,13 @@ class WatchController extends Controller
             }
         }
 
-        if ($video->access_type == 'is_free') {
-            $video = $video;
-        } else {
-            $order = Order::where(['video_id'=>$video->id , 'user_id' => $request->user()->id])->latest()->firstOrFail();
-            if ($order->cart->purchase_type === 'Rent' &&  !$order->video_rent_expires->isFuture()) {
+        $access = app(VideoEntitlementService::class)->access($request->user(), $video);
+        if (! $access['allowed']) {
+            if ($access['type'] === 'rent') {
                 return redirect()->route('watch.expired',['video' => $video->slug]);
             }
-            $video = $order->video;
+
+            return redirect()->route('browse.show', $video);
         }
 
         $video->load('episodes', 'related_videos.video');
@@ -112,11 +110,15 @@ class WatchController extends Controller
      *
      * @return \Illuminate\Http\Response
      */
-    public function expired(Video $video)
+    public function expired(Request $request, Video $video, VideoEntitlementService $entitlements)
     {
-        $video = Cart::where('video_id',$video->id)->firstOrFail();
-        $video = $video->video;
-        return view('watch.video_expired',compact('video'));
+        $blocked = $video->isBlockedInCurrentRegion();
+        $access = $entitlements->access($request->user(), $video);
+        if (! $blocked && $access['allowed']) {
+            return redirect()->route('watch', $video);
+        }
+
+        return view('watch.video_expired', compact('video', 'blocked', 'access'));
     }
 
 
@@ -251,7 +253,7 @@ class WatchController extends Controller
 
         abort_if($video->isBlockedInCurrentRegion(), 403, 'This title is not available in your region.');
 
-        if ($video->access_type === 'is_free') {
+        if ($video->is_free || $video->access_type === 'is_free') {
             return;
         }
 
@@ -263,14 +265,7 @@ class WatchController extends Controller
             return $this->expiredSessionPlaylistResponse();
         }
 
-        $order = Order::where([
-            'video_id' => $video->id,
-            'user_id' => $request->user()->id,
-        ])->latest()->firstOrFail();
-
-        if ($order->cart->purchase_type === 'Rent' && !$order->video_rent_expires->isFuture()) {
-            abort(403);
-        }
+        abort_unless(app(VideoEntitlementService::class)->access($request->user(), $video)['allowed'], 403);
     }
 
     protected function nextWatchVideoFor(Video $video, Request $request)
@@ -338,28 +333,7 @@ class WatchController extends Controller
             return false;
         }
 
-        if ($video->access_type === 'is_free') {
-            return true;
-        }
-
-        if (!$user) {
-            return false;
-        }
-
-        $order = Order::where([
-            'video_id' => $video->id,
-            'user_id' => $user->id,
-        ])->latest()->first();
-
-        if (!$order) {
-            return false;
-        }
-
-        if ($order->cart && $order->cart->purchase_type === 'Rent' && !$order->video_rent_expires->isFuture()) {
-            return false;
-        }
-
-        return true;
+        return app(VideoEntitlementService::class)->access($user, $video)['allowed'];
     }
 
     protected function makePlaybackToken(Video $video)

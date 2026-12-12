@@ -60,6 +60,11 @@ class Order extends Model
         return $this->belongsTo('App\Cart');
 	}
 
+    public function purchaseType(): string
+    {
+        return strtolower(trim((string) ($this->purchase_type ?: optional($this->cart)->purchase_type)));
+    }
+
 
 	public  function voucher(){
 		$voucher = Voucher::where('code',$this->coupon)->first();

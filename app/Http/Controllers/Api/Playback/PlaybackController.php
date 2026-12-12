@@ -83,7 +83,7 @@ class PlaybackController extends Controller
                     'url' => $subtitleUrl,
                 ]] : [],
                 'access_type' => $access['type'],
-                'rent_expires_at' => optional($access['order'])->video_rent_expires
+                'rent_expires_at' => $access['type'] === 'rent' && optional($access['order'])->video_rent_expires
                     ? $access['order']->video_rent_expires->toIso8601String()
                     : null,
             ],

@@ -42,9 +42,9 @@
                                             <div class="progress-bar bg-danger" role="progressbar" style="width: 10%" aria-valuenow="10" aria-valuemin="0" aria-valuemax="100"></div>
                                         </div>
                                         <div class="ml-2">
-                                            @if (optional($video->cart)->purchase_type == 'Rent')
+                                            @if ($video->purchaseType() === 'rent')
                                                 <div class="progression-video-title">
-                                                  @if ($video->video_rent_expires->isFuture())
+                                                  @if (optional($video->video_rent_expires)->isFuture())
                                                     Expires:  {{  $video->video_rent_expires->format('d/m/y')  }}
                                                   @else
                                                     Rent Expired  

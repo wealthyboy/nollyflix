@@ -3,9 +3,7 @@
 namespace App\Http\Controllers\ProfileWatchList;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
-use App\Cart;
-use App\Order;
+use App\Services\VideoEntitlementService;
 
 
 class ProfileWatchListController extends Controller
@@ -20,12 +18,20 @@ class ProfileWatchListController extends Controller
      *
      * @return \Illuminate\Contracts\Support\Renderable
      */
-    public function index()
+    public function index(VideoEntitlementService $entitlements)
     {   
         $user = auth()->user();
         $user->setRelation('movies', $user->movies()
             ->with('video', 'cart')
-            ->get());
+            ->get()
+            ->groupBy('video_id')
+            ->map(function ($orders) use ($entitlements) {
+                return $entitlements->fromOrders($orders)['order'];
+            })
+            ->filter(function ($order) {
+                return $order && $order->video;
+            })
+            ->values());
 
         $active = "watchlists";
         $page_title = "Buy ,Rent Movies, Watchlists for {$user->fullname()}";

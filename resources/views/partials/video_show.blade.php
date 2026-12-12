@@ -149,6 +149,18 @@
                      <strong class="d-block mb-2">This movie is not available in your region.</strong>
                      <div>You can still watch the preview and view the movie details.</div>
                   </div>
+               @elseif($access['allowed'])
+                  <a href="{{ route('watch', $video) }}" class="d-flex flex-row mb-2 rounded-0 btn-primary">
+                     <span class="purchase-btn-icon p-4"><i class="fas fa-play" aria-hidden="true"></i></span>
+                     <span class="purchase-btn-price-text-wrap p-3">
+                        {{ !empty($hasFinished) ? 'Watch again' : 'Watch now' }}
+                        @if($access['type'] === 'buy')
+                           <span class="purchase-btn-price-subtext d-block">In your library</span>
+                        @elseif($access['type'] === 'rent')
+                           <span class="purchase-btn-price-subtext d-block">Rental active until {{ $access['order']->video_rent_expires->format('d M Y, H:i') }}</span>
+                        @endif
+                     </span>
+                  </a>
                @else
                   @php
                      $selectedCurrency = strtoupper((string) session('switch', $video->iso_code ?: 'NGN'));
