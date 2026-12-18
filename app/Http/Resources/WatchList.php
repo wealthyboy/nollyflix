@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Services\VideoEntitlementService;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 class WatchList extends JsonResource
@@ -20,16 +21,16 @@ class WatchList extends JsonResource
         }
 
         $data = (new VideoSummaryResource($video))->toArray($request);
-        $purchaseType = strtolower(optional($this->cart)->purchase_type ?: '');
+        $purchaseType = $this->resource->purchaseType();
+        $eligible = app(VideoEntitlementService::class)->isEligibleOrder($this->resource);
+        $rentalExpiry = $purchaseType === 'rent' ? $this->video_rent_expires : null;
 
         return array_merge($data, [
             'order_id' => $this->id,
             'purchase_type' => $purchaseType,
-            'is_purchased' => $purchaseType === 'buy',
-            'is_rented' => $purchaseType === 'rent' && optional($this->video_rent_expires)->isFuture(),
-            'rent_expires_at' => $this->video_rent_expires
-                ? $this->video_rent_expires->toIso8601String()
-                : null,
+            'is_purchased' => $eligible && $purchaseType === 'buy',
+            'is_rented' => $eligible && (bool) optional($rentalExpiry)->isFuture(),
+            'rent_expires_at' => optional($rentalExpiry)->toIso8601String(),
         ]);
     }
 }

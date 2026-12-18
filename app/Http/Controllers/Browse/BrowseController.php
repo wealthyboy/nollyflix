@@ -13,6 +13,7 @@ use App\Http\Helper;
 use App\Live;
 use Illuminate\Support\Str;
 use App\Order;
+use App\Services\VideoEntitlementService;
 use App\WatchProgress;
 
 
@@ -33,7 +34,7 @@ class BrowseController extends Controller
      *
      * @return \Illuminate\Contracts\Support\Renderable
      */
-    public function index()
+    public function index(VideoEntitlementService $entitlements)
     {   
 
         //dd(     \Schema::getColumnListing("orders")    );
@@ -76,24 +77,13 @@ class BrowseController extends Controller
                     ->get()
                     ->groupBy('video_id');
 
-                $continueWatching = $progressRows->filter(function ($progress) use ($orders) {
+                $continueWatching = $progressRows->filter(function ($progress) use ($orders, $entitlements) {
                     if (!$progress->video || $progress->video->isBlockedInCurrentRegion()) {
                         return false;
                     }
 
-                    $videoOrders = $orders->get($progress->video_id, collect());
-
-                    return $videoOrders->contains(function ($order) {
-                        $purchaseType = strtolower((string) (optional($order->cart)->purchase_type ?: $order->purchase_type));
-
-                        if ($purchaseType === 'buy') {
-                            return true;
-                        }
-
-                        return $purchaseType === 'rent'
-                            && $order->video_rent_expires
-                            && $order->video_rent_expires->isFuture();
-                    });
+                    return $progress->video->is_free || $progress->video->access_type === 'is_free'
+                        || $entitlements->fromOrders($orders->get($progress->video_id, collect()))['allowed'];
                 })->take(12)->values();
             }
         }
@@ -115,7 +105,7 @@ class BrowseController extends Controller
     }
 
 
-    public function show(Video $video,User $user)
+    public function show(Video $video, User $user, VideoEntitlementService $entitlements)
     {   
         $video->load('episodes', 'contentAdvisories', 'related_videos.video');
         $video->setRelation('related_videos', $video->related_videos->filter(function ($related) {
@@ -125,9 +115,16 @@ class BrowseController extends Controller
         $page_title = "Buy ,Rent , {$video->title}";
         $page_meta_description = "Buy nollywood movies, $video->description";
         $blocked = $video->isBlockedInCurrentRegion();
+        $viewer = auth()->user();
+        $access = $entitlements->access($viewer, $video);
+        $hasFinished = $viewer && ! $blocked && $access['allowed'] && WatchProgress::query()
+            ->where('user_id', $viewer->id)
+            ->where('video_id', $video->id)
+            ->where('completed', true)
+            ->exists();
         \App\FilmEvent::create(['video_id' => $video->id, 'user_id' => auth()->id(),
             'kind' => 'click', 'event_key' => (string) \Illuminate\Support\Str::uuid()]);
-        return view('browse.show',compact('blocked','video','page_title','user','page_meta_description'));   
+        return view('browse.show', compact('blocked', 'video', 'page_title', 'user', 'page_meta_description', 'access', 'hasFinished'));
     }
     
 }

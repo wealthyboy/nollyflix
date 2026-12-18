@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Services\VideoEntitlementService;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 class VideoIndexResource extends JsonResource
@@ -15,22 +16,20 @@ class VideoIndexResource extends JsonResource
     public function toArray($request)
     {
         $data = (new VideoSummaryResource($this->resource))->toArray($request);
-        $order = $this->currentOrder($request);
-        $purchaseType = strtolower(optional(optional($order)->cart)->purchase_type ?: '');
-        $isPurchased = $order && $purchaseType === 'buy';
-        $isRented = $order && $purchaseType === 'rent'
-            && optional($order->video_rent_expires)->isFuture();
+        $access = app(VideoEntitlementService::class)->access($this->viewer($request), $this->resource);
+        $isPurchased = $access['allowed'] && $access['type'] === 'buy';
+        $isRented = $access['allowed'] && $access['type'] === 'rent';
         $hasEpisodeSubtitles = $this->relationLoaded('episodes')
             && $this->episodes->contains(function ($episode) {
                 return !empty($episode->track_file);
             });
 
         return array_merge($data, [
-            'is_purchased' => (bool) $isPurchased,
-            'is_rented' => (bool) $isRented,
-            'has_access' => (bool) ($this->is_free || $isPurchased || $isRented),
+            'is_purchased' => $isPurchased,
+            'is_rented' => $isRented,
+            'has_access' => $access['allowed'],
             'rent_expires_at' => $isRented
-                ? optional($order->video_rent_expires)->toIso8601String()
+                ? $access['order']->video_rent_expires->toIso8601String()
                 : null,
             'subtitle_url' => $this->track_file ?: null,
             'has_subtitles' => !empty($this->track_file) || $hasEpisodeSubtitles,
@@ -72,17 +71,14 @@ class VideoIndexResource extends JsonResource
         ]);
     }
 
-    private function currentOrder($request)
+    private function viewer($request)
     {
         if (! $request->bearerToken()) {
             return null;
         }
 
         try {
-            $user = auth('api')->user();
-            return $user
-                ? $user->movies()->with('cart')->where('video_id', $this->id)->latest()->first()
-                : null;
+            return auth('api')->user();
         } catch (\Throwable $exception) {
             return null;
         }

@@ -113,13 +113,23 @@ jQuery(document).ready(function($) {
 */
 	
 
-	$("#header-user-profile-click").click(function() {
-		var $this = $("#header-user-profile");
-		if ($this.hasClass('active')) {
-			$this.removeClass('active').addClass('hide');
-		} else {
-			$this.addClass('active');
-		}		
+	var $profile = $("#header-user-profile");
+	var $profileToggle = $("#header-user-profile-click");
+
+	function setProfileOpen(open) {
+		$profile.toggleClass('active', open);
+		$profileToggle.attr('aria-expanded', String(open));
+	}
+
+	$profileToggle.on('click', function() {
+		setProfileOpen(!$profile.hasClass('active'));
+	});
+
+	$profile.on('keydown', function(event) {
+		if (event.key === 'Escape' && $profile.hasClass('active')) {
+			setProfileOpen(false);
+			$profileToggle[0].focus();
+		}
 	});
 
 	
@@ -141,10 +151,8 @@ jQuery(document).ready(function($) {
 	/* If clicking outside of boxes, automatically hide */
 	$(document).on('click', function(e){
 
-	    if (e.target.id != 'header-user-profile' && !$('#header-user-profile').find(e.target).length) {
-	        if ($("#header-user-profile").hasClass('active')) {
-	        	$("#header-user-profile").removeClass('active').addClass('hide');
-	        }
+	    if ($profile.hasClass('active') && !$(e.target).closest($profile).length) {
+	        setProfileOpen(false);
 	    }
 		
 	    if (e.target.id != 'progression-studios-header-search-icon' && !$('#progression-studios-header-search-icon').find(e.target).length) {

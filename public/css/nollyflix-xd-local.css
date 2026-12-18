@@ -14,8 +14,10 @@ html, body { background:var(--nolly-dark); }
 #masthead-pro #progression-studios-header-search-icon .fa-search { margin:0!important; font-size:15px!important; }
 #masthead-pro .header-user-profile { float:none!important; order:4; display:flex; align-items:center; }
 #masthead-pro .prfDrpdwn { align-self:stretch; position:relative; }
-#masthead-pro .prfDrpdwn #header-user-profile-menu { top:100%!important; right:0!important; transform:none!important; }
-#masthead-pro .prfDrpdwn.active #header-user-profile-menu { animation:none!important; transform:none!important; }
+#masthead-pro .prfDrpdwn #header-user-profile-click { background:transparent; border-block:0; border-right:0; }
+#masthead-pro .prfDrpdwn #header-user-profile-click:focus-visible { outline:2px solid var(--nolly-gold); outline-offset:-4px; }
+#masthead-pro .prfDrpdwn #header-user-profile-menu { top:100%!important; right:0!important; transform:none!important; animation:none!important; }
+#masthead-pro .prfDrpdwn.active #header-user-profile-menu { opacity:1; visibility:visible; }
 #masthead-pro .login-btn, #masthead-pro .nollyflix-signup-btn, #masthead-pro .btn-header-pro { display:inline-flex; align-items:center; justify-content:center; min-height:32px; margin:0 0 0 10px!important; padding:8px 16px!important; border:0!important; border-radius:3px!important; font-size:12px!important; font-weight:700!important; line-height:1!important; }
 #masthead-pro .nollyflix-signup-btn { background:var(--nolly-gold)!important; color:#080a0d!important; }
 #masthead-pro .login-btn { background:#fff!important; color:#080a0d!important; }

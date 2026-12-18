@@ -51,7 +51,7 @@ class MovieAccessGrantService
             });
             // Never downgrade a customer's existing buy access when Rent is selected.
             $type = $hasPurchase ? 'buy' : $data['purchase_type'];
-            // Reuse only the current order, which is what the existing web player reads.
+            // Reuse the current order when it already grants the requested type of access.
             $reuse = $order && $this->orderHasAccess($order) && $this->orderType($order) === $type;
 
             if (! $reuse) {
@@ -140,7 +140,7 @@ class MovieAccessGrantService
 
     public function orderType(Order $order)
     {
-        return strtolower((string) (optional($order->cart)->purchase_type ?: $order->purchase_type));
+        return $order->purchaseType();
     }
 
     public function orderHasAccess(Order $order)
