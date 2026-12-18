@@ -65,6 +65,26 @@ class ActorDashboardTest extends TestCase
             ->assertOk()->assertJsonPath('redirect', route('actors.dashboard'));
     }
 
+    public function test_public_actor_profile_places_active_titles_below_the_named_profile()
+    {
+        $actor = $this->user('Randa', 'casts');
+        $actor->forceFill([
+            'last_name' => 'Eissa', 'username' => 'randa-eissa', 'slug' => 'randa-eissa',
+            'description' => 'Actor biography.',
+        ])->save();
+        $film = $this->film('Ordinary People');
+        $film->forceFill(['tn_poster' => '/images/demo/movie-detail-poster.jpg'])->save();
+        $inactive = $this->film('Unreleased film');
+        $inactive->forceFill(['is_active' => false])->save();
+        $actor->cast_videos()->attach([$film->id, $inactive->id]);
+
+        $this->get(route('user.profiles', $actor->username))
+            ->assertOk()
+            ->assertSeeInOrder(['Randa Eissa', 'Actor biography.', 'Titles Randa Eissa is in', 'Ordinary People'])
+            ->assertSee('href="'.route('browse.user.show', ['video' => $film, 'user' => $actor]).'"', false)
+            ->assertDontSee('Unreleased film');
+    }
+
     public function test_dashboard_shows_only_current_actors_films_and_filters_event_dates()
     {
         $actor = $this->user('actor', 'casts');
