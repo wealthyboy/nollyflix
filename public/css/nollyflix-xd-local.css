@@ -107,6 +107,13 @@ html, body { background:var(--nolly-dark); }
  .section-content .progression-studios-slider-image-background:before { inset:0; background:linear-gradient(90deg,rgba(3,7,10,.65),rgba(3,7,10,.85)); }
  .section-content .progression-studios-slider .progression-studios-slider-caption-width { width:100%!important; max-width:580px!important; margin-left:0!important; padding:55px 20px!important; }
 }
+@media(max-width:959px) {
+ #masthead-pro .header-user-profile { margin-left:auto; flex:0 0 auto; }
+ #masthead-pro #mobile-bars-icon-pro { flex:0 0 auto; padding:20px 14px; }
+ #masthead-pro .prfDrpdwn #header-user-profile-click { display:flex; align-items:center; gap:8px; min-height:44px; padding:10px 0 10px 8px; }
+ #masthead-pro .prfDrpdwn #header-user-profile-click img { margin-right:0; }
+ #masthead-pro .prfDrpdwn #header-user-profile-click i { margin-left:0; }
+}
 @media(max-width:600px) {
  #masthead-pro { min-height:58px; }
  #masthead-pro .header-container { min-height:58px; padding:0 14px; }
