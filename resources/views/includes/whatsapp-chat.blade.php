@@ -1,7 +1,7 @@
 @unless(request()->is('admin') || request()->is('admin/*'))
     <a
         class="nollyflix-whatsapp-chat"
-        href="https://wa.me/2348033821593"
+        href="https://wa.me/2347045988460"
         target="_blank"
         rel="noopener noreferrer"
         aria-label="Chat with Nollyflix on WhatsApp"
